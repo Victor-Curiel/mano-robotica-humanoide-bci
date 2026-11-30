@@ -127,7 +127,18 @@ C:\bcivenv\Scripts\python -m src.predict_continuous archivo.cdt --port COM3
 C:\bcivenv\Scripts\python -m src.validate labels.csv
 ```
 
-**7. Pruebas:** `C:\bcivenv\Scripts\python -m pytest`
+**7. Diagn?stico r?pido (nube de ?pocas):**
+
+```powershell
+C:\bcivenv\Scripts\python -m src.plot_scatter              # guarda y muestra
+C:\bcivenv\Scripts\python -m src.plot_scatter --no-show --por-clase
+```
+
+Compara sesiones con una PCA 2D (color = sesi?n, forma = clase), la dispersi?n de las 9
+caracter?sticas y las ondas medias ? desviaci?n. Guarda `resultados/dispersion_sesion1_vs_sesion2.png`
+e imprime la distancia entre centroides y la precisi?n de un clasificador de centroide (LOO).
+
+**8. Pruebas:** `C:\bcivenv\Scripts\python -m pytest`
 
 ---
 

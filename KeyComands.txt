@@ -9,3 +9,5 @@ C:\bcivenv\Scripts\python src\Experimento.py
 
 //CORRE SOFTWARE BCI
 C:\bcivenv\Scripts\python -m src.seleccionar_epocas "ruta\archivo.cdt" `
+C:\bcivenv\Scripts\python -m src.seleccionar_epocas "C:\Users\vhca1\Desktop\Acquisition\Ojos Abiertos\Arturo\arturoOjosAbiertos091126-1\Acquisition 01.cdt"
+C:\bcivenv\Scripts\python -m src.cdt_to_set epochs "ruta\Acquisition 01.cdt" --events "ruta\eventos.csv"

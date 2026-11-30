@@ -98,6 +98,13 @@ src/hardware.py                    [sustituye: serialport/fprintf de
 
 --- Programas ejecutables (python -m src.<nombre>) ---
 
+src/plot_scatter.py                 [nuevo; diagnostico visual]
+  Carga los .set de datos/epocas, extrae las 9 caracteristicas y dibuja una
+  PCA 2D (color = sesion, forma = clase), la dispersion por caracteristica y
+  la onda media +/- desviacion por canal y sesion. Imprime la distancia entre
+  centroides y la precision de un clasificador de centroide (LOO). Guarda
+  resultados/dispersion_sesion1_vs_sesion2.png.
+
 src/Experimento.py / ExperimentoRapido.py   [nuevo; no existia en MATLAB]
   Presentan estimulos (circulo rojo + 1000 Hz = apretar; cuadrado verde +
   500 Hz = estirar) y guardan en Registro De Pruebas/ un CSV con hora,

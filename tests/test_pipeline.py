@@ -1,7 +1,10 @@
+import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
 import torch
+
+matplotlib.use("Agg")
 
 from src import config as cfg
 from src.feature_extraction import (
@@ -157,3 +160,39 @@ def test_viewer_helpers():
     t0, w = zoom_window(0, 100, 100, 0.5, center=50)
     assert w == 50 and 0 <= t0 <= 50
     assert zoom_window(0, 100, 100, 2.0)[1] == 100
+
+
+def test_session_from_epoch_file():
+    from src.plot_scatter import session_from_epoch_file
+    assert session_from_epoch_file("AP_marco031126-1_Filter.set") == "marco031126-1"
+    assert session_from_epoch_file("ES_marco031126-2_Filter.set") == "marco031126-2"
+
+
+def test_pca_and_centroid_cv():
+    from src.plot_scatter import nearest_centroid_cv, pca_2d
+    rng = np.random.default_rng(1)
+    X = np.vstack([rng.normal(0, 0.2, (20, 9)), rng.normal(2, 0.2, (20, 9))])
+    scores, ratio = pca_2d(X)
+    assert scores.shape == (40, 2)
+    assert ratio[0] > 0.9 and abs(ratio.sum() - 1.0) < 1e-9
+    labels = np.array(["a"] * 20 + ["b"] * 20)
+    assert nearest_centroid_cv(X, labels) > 0.95
+
+
+def test_plot_dispersion_smoke(tmp_path):
+    from src.plot_scatter import plot_dispersion
+    rng = np.random.default_rng(2)
+    rows = []
+    for ses in ("marco031126-1", "marco031126-2"):
+        for lab in (1, 2):
+            for _ in range(5):
+                rows.append({
+                    "features": rng.normal(lab, 1, 9),
+                    "label": lab,
+                    "session": ses,
+                    "serial": rng.normal(0, 1, (3, 256)),
+                    "fs": 1024.0,
+                })
+    out = tmp_path / "nube.png"
+    res = plot_dispersion(rows, out, show=False, por_clase=True)
+    assert out.exists() and res["counts"] == {"marco031126-1": 10, "marco031126-2": 10}
