@@ -89,13 +89,31 @@ El CSV con los timestamps de cada estímulo queda en `Registro De Pruebas/`.
 C:\bcivenv\Scripts\python -m src.seleccionar_epocas "ruta\Acquisition 01.cdt" `
   --stimuli "Registro De Pruebas\<csv>" --start HH:MM:SS.fff --basal-auto
 ```
-Muestra la grabaci?n completa al abrir; slider de tiempo (ancho de ventana fijo), minimapa
-(clic = ir ah?), zoom con `+`/`-` o rueda del rat?n. Teclas: arrastrar = marcar segmento ?
-`b`/`a`/`e` = basal/apretar/estirar ? `x` = descartar el evento m?s cercano ? `u` = deshacer ?
-`[` `]` = desplazar est?mulos ?0.25 s ? `m` = EMG (ambas/se?al/envolvente) ?
-`f` = filtro EMG 8-12 Hz (defecto) / 20-400 Hz ? arriba/abajo = escala ?V (`0` autoescala) ?
-flechas izq/der = media ventana ? `s` = guardar `eventos.csv`.
-Opciones: `--emg-canal ECG`, `--out`.
+Muestra la grabación completa al abrir, con slider de tiempo (el ancho de la ventana no cambia al
+recorrer) y minimapa (clic = ir ahí). Zoom con `+`/`-` o con la rueda del ratón.
+
+Teclas (la ventana del visor debe estar activa):
+
+- Arrastrar el ratón: marca un segmento pendiente.
+- `b` / `a` / `e`: etiqueta el segmento como basal / apretar / estirar.
+- `x`: descarta el evento más cercano al último clic.
+- `u`: deshace el último evento agregado manualmente.
+- `[` / `]`: desplaza los estímulos propuestos ±0.25 s.
+- `m`: EMG entre ambas señales / solo señal / solo envolvente.
+- `f`: filtro EMG 8-12 Hz (defecto) o 20-400 Hz.
+- Arriba / Abajo: escala en µV de los canales EEG (`0` = autoescala).
+- Flechas izquierda / derecha: recorre media ventana.
+- `s`: **guarda `eventos.csv`** (en la carpeta del .cdt, o donde indique `--out`).
+
+Opciones de línea de comandos:
+
+| Opción | Uso |
+|---|---|
+| `--stimuli CSV` | CSV de estímulos generado por `Experimento.py` |
+| `--start HH:MM:SS.fff` | hora de inicio de la grabación; sin esto se usa `Tiempo_Exp` |
+| `--basal-auto` | propone segmentos basales entre estímulos |
+| `--emg-canal NOMBRE` | canal usado como EMG (defecto `ECG`; `''` lo oculta) |
+| `--out RUTA` | guarda `eventos.csv` en otra ubicación |
 
 **3. Cortar épocas** a partir del `eventos.csv`:
 
@@ -112,6 +130,8 @@ se puede dar con `--session`. `cdt_to_set convert` genera un `.set` continuo con
 C:\bcivenv\Scripts\python -m src.train_model                 # deja una sesión fuera
 C:\bcivenv\Scripts\python -m src.train_model --por-sujeto    # deja un sujeto fuera
 ```
+Sin flag valida dejando una **sesión** fuera; con `--por-sujeto` (recomendado si tienes
+más de un sujeto con datos) valida dejando un **sujeto** completo fuera.
 Guarda `modelos/bci_model.pth` y `modelos/normalization_stats.json`.
 
 **5. Predecir / enviar al ESP32:**
@@ -127,18 +147,41 @@ C:\bcivenv\Scripts\python -m src.predict_continuous archivo.cdt --port COM3
 C:\bcivenv\Scripts\python -m src.validate labels.csv
 ```
 
-**7. Diagn?stico r?pido (nube de ?pocas):**
+**7. Diagnóstico rápido (nube de épocas):**
+
+Requisito: debe existir al menos un `.set` en `datos/epocas/` (corre antes el paso 3).
+Sirve para revisar la calidad de los datos y si las sesiones (o sujetos) se comportan igual.
 
 ```powershell
 C:\bcivenv\Scripts\python -m src.plot_scatter              # guarda y muestra
 C:\bcivenv\Scripts\python -m src.plot_scatter --no-show --por-clase
 ```
 
-Compara sesiones con una PCA 2D (color = sesi?n, forma = clase), la dispersi?n de las 9
-caracter?sticas y las ondas medias ? desviaci?n. Guarda `resultados/dispersion_sesion1_vs_sesion2.png`
-e imprime la distancia entre centroides y la precisi?n de un clasificador de centroide (LOO).
+Genera una figura con tres bloques: (1) **PCA 2D** de las 9 características (color = sesión,
+forma del marcador = clase, con centroides), (2) **dispersión de cada característica** por
+sesión con su mediana, y (3) **ondas medias ± desviación** por canal y sesión. Guarda
+`resultados/dispersion_sesion1_vs_sesion2.png` e imprime:
+
+- **Distancia entre centroides (z):** < 0.5 = sesiones muy parecidas; > 1.0 = bastante distintas.
+- **Precisión del clasificador de centroide (LOO):** cerca de 50 % (o por debajo de la clase
+  mayoritaria) = sesiones indistinguibles, buena estabilidad; muy alta = las sesiones se
+  separan por algo más que la clase (deriva, electrodos, cansancio).
+- En la PCA y en las características, nubes solapadas indican datos consistentes; nubes
+  separadas por color indican variación entre grabaciones.
+
+Opciones: `--epocas RUTA`, `--out RUTA`, `--por-clase` (separa las ondas por estado), `--no-show`.
 
 **8. Pruebas:** `C:\bcivenv\Scripts\python -m pytest`
+
+**Cuándo usar cada herramienta:**
+
+| Situación | Herramienta |
+|---|---|
+| Dudas al ubicar estímulos o mucho artefacto | Paso 2 (`seleccionar_epocas`): ajusta `[` `]`, `--start`, o descarta eventos |
+| Pocas épocas o clases desbalanceadas | Paso 2 (marca más) y paso 3 (`cdt_to_set epochs`) |
+| Sesiones o sujetos poco consistentes | Paso 7 (`plot_scatter`) antes de entrenar |
+| Baja precisión del modelo | Paso 7 para diagnosticar, luego reetiquetar (paso 2) y reentrenar (paso 4) |
+| Comparar contra etiquetas conocidas | Paso 6 (`validate`) |
 
 ---
 
@@ -152,6 +195,7 @@ e imprime la distancia entre centroides y la precisi?n de un clasificador de cen
 | `src/train_model.py` | Características, IQR, z-score, validación y entrenamiento | `MODULO_BATCH_...PLOT.m` |
 | `src/predict_continuous.py` | Predicción con ventana deslizante y envío serial | `control_final.m`, `PREDICTOR_*.m`, `ENVIAR_A_ESP32.m`, `DEMO_FLEXIBLE.m`, `TEST_ESP32_SIMULADO.m` |
 | `src/validate.py` | Matriz de confusión y recall por clase | `VALIDADOR_CON_LABELS.m` |
+| `src/plot_scatter.py` | Diagnóstico visual: PCA 2D, dispersión de las 9 características y ondas medias ± desviación para comparar sesiones/sujetos (requiere `.set` en `datos/epocas/`; salida en `resultados/`) | `plot` / `scatter3` de MATLAB |
 | `src/config.py` | Parámetros y rutas centralizados | variables al inicio de cada `.m` |
 | `src/feature_extraction.py` | Welch, Burg, wavelet, bandpower | `pwelch`, `pburg`, `wavedec`, `bandpower` |
 | `src/preprocessing.py` | Carga, filtrado, dataset, sesiones | `pop_loadset`, `pop_eegfilt` |
