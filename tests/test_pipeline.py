@@ -119,6 +119,25 @@ def test_segment_windows_only_full_windows_per_label():
     assert w == [(0, 0), (100, 0), (200, 0), (1000, 2), (1100, 2)]
 
 
+def test_dropped_events_reports_short_and_out_of_range():
+    from src.cdt_to_set import dropped_events, segment_windows
+    ev = pd.DataFrame({"onset_s": [0, 5, 99], "duration_s": [0.6, 1.2, 2],
+                       "label": ["apretar", "basal", "estirar"]})
+    wins = list(segment_windows(ev, fs=100, n_times=1000, win_s=1, step_s=1))
+    dropped = dropped_events(ev, fs=100, n_times=1000, win_s=1)
+    assert wins == [(500, 0)]
+    assert [d["label"] for d in dropped] == ["apretar", "estirar"]
+    assert [d["motivo"] for d in dropped] == ["segmento_corto", "fuera_de_grabacion"]
+    assert len(wins) + len(dropped) == len(ev)
+
+
+def test_short_events_helper():
+    from src.seleccionar_epocas import short_events
+    ev = pd.DataFrame({"onset_s": [0, 5], "duration_s": [0.8, 1.0],
+                       "label": ["apretar", "basal"]})
+    assert short_events(ev, 1.0)["label"].tolist() == ["apretar"]
+
+
 def test_parse_stimuli_and_basal(tmp_path):
     from src.seleccionar_epocas import basal_between, parse_stimuli
     p = tmp_path / "s.csv"
@@ -127,6 +146,8 @@ def test_parse_stimuli_and_basal(tmp_path):
                   "Duracion_Show": [0.5, 2.0]}).to_csv(p, index=False)
     a = parse_stimuli(p, "10:00:10")
     assert a.values.tolist() == [[10.0, 1.0, "apretar"], [15.5, 2.0, "estirar"]]
+    assert parse_stimuli(p, "10:00:10", min_dur=0.5).values.tolist() == \
+        [[10.0, 0.5, "apretar"], [15.5, 2.0, "estirar"]]
     assert basal_between(a).values.tolist() == [[11.5, 3.5, "basal"]]
 
 

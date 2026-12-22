@@ -7,6 +7,8 @@ Uso:
 
 Sin --start, los estimulos se ubican con Tiempo_Exp (cuenta desde el 1er estimulo);
 alinealos con [ y ] (desplaza todos los estimulos propuestos 0.25 s).
+Los eventos de menos de --min-dur (1 s por defecto) se avisan al marcarlos y al
+guardar: con --win 1 s no producen ninguna epoca en 'cdt_to_set epochs'.
 
 Teclas:
   arrastrar raton : marca un segmento nuevo (queda pendiente)
@@ -77,6 +79,11 @@ def basal_between(stim: pd.DataFrame, margin: float = 0.5, min_dur: float = 1.0)
     return pd.DataFrame(rows, columns=["onset_s", "duration_s", "label"])
 
 
+def short_events(df: pd.DataFrame, min_dur: float) -> pd.DataFrame:
+    """Eventos con duracion menor a min_dur (no generan epocas con --win >= min_dur)."""
+    return df[df["duration_s"] < min_dur]
+
+
 def save_events(df: pd.DataFrame, path: Path) -> None:
     df = df.sort_values("onset_s").round(3)
     df.to_csv(path, index=False)
@@ -117,13 +124,14 @@ def zoom_window(t0: float, width: float, dur: float, factor: float, center: floa
 
 
 class Selector:
-    def __init__(self, data, fs, proposed: pd.DataFrame, out: Path, emg=None):
+    def __init__(self, data, fs, proposed: pd.DataFrame, out: Path, emg=None,
+                 min_dur: float = cfg.WINDOW_SECS):
         import matplotlib.pyplot as plt
         from matplotlib.widgets import Slider, SpanSelector
 
         from .preprocessing import emg_envelope
 
-        self.data, self.fs, self.out = data, fs, out
+        self.data, self.fs, self.out, self.min_dur = data, fs, out, min_dur
         self.dur = data.shape[1] / fs
         self.proposed = proposed.copy()
         self.manual: list[dict] = []
@@ -235,6 +243,10 @@ class Selector:
         k = e.key
         if k in ("b", "a", "e") and self.pending:
             lo, hi = self.pending
+            if hi - lo < self.min_dur:
+                print(f"AVISO: segmento de {hi - lo:.3f} s < {self.min_dur:g} s; "
+                      f"no generara ninguna epoca con --win {self.min_dur:g}")
+                print("       Arrastralo mas ancho o usa --win menor al extraer epocas.")
             lab = {"b": "basal", "a": "apretar", "e": "estirar"}[k]
             self.manual.append({"onset_s": lo, "duration_s": hi - lo, "label": lab})
             self.pending = None
@@ -263,8 +275,15 @@ class Selector:
         elif k == "0":
             self.scale = None
         elif k == "s":
-            save_events(self.events(), self.out)
-            print(f"Guardado: {self.out}  ({len(self.events())} eventos)")
+            ev = self.events()
+            short = short_events(ev, self.min_dur)
+            if len(short):
+                print(f"AVISO: {len(short)} evento(s) de menos de {self.min_dur:g} s "
+                      "no generaran epocas:")
+                for _, r in short.iterrows():
+                    print(f"  {r['label']} onset={r['onset_s']:.3f}s dur={r['duration_s']:.3f}s")
+            save_events(ev, self.out)
+            print(f"Guardado: {self.out}  ({len(ev)} eventos)")
             return
         else:
             return
@@ -291,6 +310,8 @@ def main() -> None:
     ap.add_argument("--start", help="hora de inicio de la grabacion HH:MM:SS[.ffffff]")
     ap.add_argument("--basal-auto", action="store_true", help="proponer basal entre estimulos")
     ap.add_argument("--emg-canal", default=cfg.EMG_CHANNEL, help="canal usado como EMG ('' para ocultar)")
+    ap.add_argument("--min-dur", type=float, default=cfg.WINDOW_SECS,
+                    help="duracion minima de eventos en s (default: igual a --win, 1 s)")
     ap.add_argument("--out", type=Path, help="eventos.csv (default: junto al archivo)")
     a = ap.parse_args()
 
@@ -305,11 +326,11 @@ def main() -> None:
         print(f"AVISO: canal {a.emg_canal} no encontrado; se muestran solo 3 ejes EEG")
     prop = pd.DataFrame(columns=["onset_s", "duration_s", "label"])
     if a.stimuli:
-        prop = parse_stimuli(a.stimuli, a.start)
+        prop = parse_stimuli(a.stimuli, a.start, min_dur=a.min_dur)
         if a.basal_auto:
-            prop = pd.concat([prop, basal_between(prop)], ignore_index=True)
+            prop = pd.concat([prop, basal_between(prop, min_dur=a.min_dur)], ignore_index=True)
     out = a.out or a.file.with_name("eventos.csv")
-    sel = Selector(data, fs, prop, out, emg)  # noqa: F841 (mantiene referencias de widgets)
+    sel = Selector(data, fs, prop, out, emg, min_dur=a.min_dur)  # noqa: F841 (mantiene referencias de widgets)
     plt.show()
 
 

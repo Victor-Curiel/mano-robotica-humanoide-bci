@@ -63,6 +63,23 @@ def segment_windows(events: pd.DataFrame, fs: float, n_times: int, win_s: float,
             yield s, cfg.CLASS_NAMES.index(r["label"])
 
 
+def dropped_events(events: pd.DataFrame, fs: float, n_times: int, win_s: float) -> list[dict]:
+    """Devuelve los eventos que no producen ninguna ventana completa (fila + motivo)."""
+    win = int(round(win_s * fs))
+    out = []
+    for _, r in events.iterrows():
+        a = int(round(r["onset_s"] * fs))
+        b = min(int(round((r["onset_s"] + r["duration_s"]) * fs)), n_times)
+        if a >= n_times:
+            reason = "fuera_de_grabacion"
+        elif b - a < win:
+            reason = "segmento_corto"
+        else:
+            continue
+        out.append({**r.to_dict(), "motivo": reason})
+    return out
+
+
 def extract_epochs(cdt: Path, events: Path, session: str, out_root: Path,
                    win_s: float = 1.0, step_s: float = 1.0, band=cfg.BAND) -> dict[str, int]:
     """Filtra (FIR zero-phase, banda cfg.BAND), corta epocas y guarda un .set por clase.
@@ -74,7 +91,13 @@ def extract_epochs(cdt: Path, events: Path, session: str, out_root: Path,
     fs = raw.info["sfreq"]
     data = raw.get_data()
     counts = {}
-    wins = list(segment_windows(read_events_csv(events), fs, data.shape[1], win_s, step_s))
+    ev = read_events_csv(events)
+    wins = list(segment_windows(ev, fs, data.shape[1], win_s, step_s))
+    dropped = dropped_events(ev, fs, data.shape[1], win_s)
+    print(f"Eventos: {len(ev)}; ventanas: {len(wins)}; sin ventanas: {len(dropped)}")
+    for d in dropped:
+        print(f"  AVISO: {d['label']} onset={d['onset_s']:.3f}s dur={d['duration_s']:.3f}s "
+              f"({d['motivo']}; se requieren >= {win_s:g}s)")
     for cls, name in enumerate(cfg.CLASS_NAMES):
         starts = [s for s, c in wins if c == cls]
         if not starts:

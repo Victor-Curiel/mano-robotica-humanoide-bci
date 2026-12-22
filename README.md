@@ -113,6 +113,7 @@ Opciones de línea de comandos:
 | `--start HH:MM:SS.fff` | hora de inicio de la grabación; sin esto se usa `Tiempo_Exp` |
 | `--basal-auto` | propone segmentos basales entre estímulos |
 | `--emg-canal NOMBRE` | canal usado como EMG (defecto `ECG`; `''` lo oculta) |
+| `--min-dur SEG` | duración mínima de eventos (defecto 1 s, igual que `--win`); los más cortos no generan épocas y se avisan al marcarlos y al guardar |
 | `--out RUTA` | guarda `eventos.csv` en otra ubicación |
 
 **3. Cortar épocas** a partir del `eventos.csv`:
@@ -123,6 +124,11 @@ C:\bcivenv\Scripts\python -m src.cdt_to_set epochs "ruta\Acquisition 01.cdt" `
 ```
 La sesión se deduce de la carpeta (`arturoOjosAbiertos091126-1` → `arturo091126-1`); también
 se puede dar con `--session`. `cdt_to_set convert` genera un `.set` continuo con anotaciones.
+Solo se cortan ventanas completas de `--win` (1 s por defecto, con paso `--step` = 1 s): un
+evento de menos de 1 s **no produce ninguna época** y un evento de más de 1 s produce varias.
+El programa imprime `Eventos: N; ventanas: M; sin ventanas: K` y lista cada evento descartado
+(`segmento_corto` o `fuera_de_grabacion`) con su inicio y duración. Si tus estímulos duran
+menos de 1 s, baja `--win` (y `--min-dur` en el visor) de forma consistente.
 
 **4. Entrenar y validar:**
 
